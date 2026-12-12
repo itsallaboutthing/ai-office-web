@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 비서실 · 3자 자동 회의</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+  <!-- 로그인 게이트 -->
+  <main id="login-screen" class="login-screen">
+    <section class="login-card">
+      <div class="login-badge">AI OFFICE · 3-WAY RELAY</div>
+      <h1>AI 비서실</h1>
+      <p class="login-desc">메타 뮤즈 · 피클AI · 제미나이가 같은 대화방에서 협업합니다.</p>
+      <div id="g_id_signin" class="google-btn-wrap"></div>
+      <p id="login-error" class="login-error hidden"></p>
+    </section>
+  </main>
+
+  <!-- 메인 앱 -->
+  <div id="app-screen" class="app-shell hidden">
+    <header class="top-bar">
+      <div class="top-left">
+        <span class="brand-dot"></span>
+        <div>
+          <strong class="brand-title">AI 비서실</strong>
+          <div id="user-email" class="brand-sub"></div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="btn-refresh" class="icon-btn" type="button" title="새로고침">↻</button>
+        <button id="btn-logout" class="text-btn" type="button">로그아웃</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="direct" type="button">비서실 지시</button>
+      <button class="tab-btn" data-tab="room" type="button">에이전트 채팅방</button>
+    </nav>
+
+    <!-- 탭 1: 비서실 지시 (1회 질문, 25초 폴링, 즉시 ack) -->
+    <section id="tab-direct" class="tab-panel active">
+      <div class="target-bar">
+        <span class="target-label">대상 선택</span>
+        <div class="target-pills" id="direct-targets">
+          <button type="button" class="pill active" data-target="agent-room">메타 뮤즈</button>
+          <button type="button" class="pill" data-target="pickle">피클AI</button>
+          <button type="button" class="pill" data-target="gemini">제미나이</button>
+        </div>
+      </div>
+
+      <div id="direct-list" class="feed-list"></div>
+
+      <form id="direct-form" class="composer">
+        <textarea id="direct-input" rows="2" placeholder="선택한 AI에게 1회 지시를 입력하세요..."></textarea>
+        <button type="submit" class="send-btn">보내기</button>
+      </form>
+    </section>
+
+    <!-- 탭 2: 에이전트 채팅방 (28초 동기화, 3자 자동 회의) -->
+    <section id="tab-room" class="tab-panel hidden">
+      <div class="room-toolbar">
+        <span id="room-status" class="status-text">대기 중</span>
+        <div class="room-tools">
+          <button id="btn-clear-ui" class="mini-btn" type="button">정리</button>
+          <button id="btn-restore-ui" class="mini-btn" type="button">되돌리기</button>
+        </div>
+      </div>
+
+      <div id="room-feed" class="feed-list"></div>
+
+      <div class="meeting-controls">
+        <div class="mode-toggle" id="mode-toggle">
+          <button type="button" class="mode-btn" data-mode="once">💬 1회 질문</button>
+          <button type="button" class="mode-btn active" data-mode="meeting">🤝 자동 회의</button>
+        </div>
+        <div class="turns-pills" id="turns-pills">
+          <button type="button" class="pill" data-turns="3">3턴</button>
+          <button type="button" class="pill active" data-turns="6">6턴</button>
+          <button type="button" class="pill" data-turns="9">9턴</button>
+        </div>
+        <div id="room-target-wrap" class="room-target-wrap hidden">
+          <select id="room-single-target" aria-label="1회 질문 대상">
+            <option value="agent-room">메타 뮤즈</option>
+            <option value="pickle">피클AI</option>
+            <option value="gemini">제미나이</option>
+          </select>
+        </div>
+      </div>
+
+      <form id="room-form" class="composer">
+        <textarea id="room-input" rows="2" placeholder="6턴 자동 회의 주제를 입력하세요 (뮤즈 → 피클 → 제미나이)..."></textarea>
+        <button type="submit" class="send-btn">시작</button>
+      </form>
+    </section>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
