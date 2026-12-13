@@ -6,8 +6,14 @@
   const TOKEN_KEY = "ai_office_session_token";
   const EMAIL_KEY = "ai_office_user_email";
   const MODE_KEY = "ai_office_room_mode";
+  const MEETING_MODE_KEY = "ai_office_meeting_mode";
   const TURNS_KEY = "ai_office_room_turns";
   const ROOM_KEY = "ai_office_current_room";
+
+  const TURNS_PRESETS = {
+    "2way": { options: [2, 4, 6, 8, 10, 12], defaultTurns: 4 },
+    "3way": { options: [3, 6, 9, 12, 15], defaultTurns: 6 },
+  };
 
   const ATTACH_EXTS = [".txt", ".md", ".csv", ".json", ".pdf", ".docx", ".xlsx"];
   const ATTACH_ACCEPT = ATTACH_EXTS.join(",");
@@ -24,8 +30,14 @@
 
   let directTarget = "agent-room";
   let roomMode = sessionStorage.getItem(MODE_KEY) || "meeting";
-  let roomTurns = Number(sessionStorage.getItem(TURNS_KEY) || "6");
-  if (![3, 6, 9].includes(roomTurns)) roomTurns = 6;
+  let roomMeetingMode = sessionStorage.getItem(MEETING_MODE_KEY) || "2way";
+  if (!TURNS_PRESETS[roomMeetingMode]) roomMeetingMode = "2way";
+  let roomTurns = Number(
+    sessionStorage.getItem(TURNS_KEY) || String(TURNS_PRESETS[roomMeetingMode].defaultTurns)
+  );
+  if (!TURNS_PRESETS[roomMeetingMode].options.includes(roomTurns)) {
+    roomTurns = TURNS_PRESETS[roomMeetingMode].defaultTurns;
+  }
 
   let directTimer = null;
   let roomTimer = null;
@@ -548,9 +560,13 @@
   }
 
   function isFinalReportItem(it) {
-    if (!it || it.source !== "gemini") return false;
-    if (it.is_final_report) return true;
-    return Boolean(it.meeting_id && it.turn_index && it.max_turns && Number(it.turn_index) === Number(it.max_turns));
+    if (!it) return false;
+    if (it.is_final_report === true) return true;
+    if (it.meeting_id && it.turn_index && it.max_turns && Number(it.turn_index) === Number(it.max_turns)) {
+      if (it.meeting_mode === "2way") return it.source === "agent-room";
+      return it.source === "gemini";
+    }
+    return false;
   }
 
   function downloadMarkdownReport(itemId) {
@@ -594,10 +610,15 @@
     if (!turns.length) return "";
     const first = turns[0];
     const topic = stripTurnPrefix(first.topic || first.message || "");
+    const modeLabel =
+      first.meeting_mode === "2way"
+        ? "2인 자동 회의 (제미나이 · 메타 뮤즈)"
+        : "3자 자동 회의 (메타 뮤즈 · 피클AI · 제미나이)";
     const lines = [
-      `# ${roomName || "씽크룸"} · 3자 자동 회의 전체 기록`,
+      `# ${roomName || "씽크룸"} · ${modeLabel} 전체 기록`,
       "",
       `- **일시**: ${first.created_at || ""}`,
+      `- **회의 방식**: ${modeLabel}`,
       `- **총 턴 수**: ${first.max_turns || turns.length}턴`,
       "",
       "## 회의 주제 및 첨부 자료",
@@ -672,7 +693,7 @@
       const turnText = pending.meeting_id ? ` (${pending.turn_index}/${pending.max_turns}턴)` : "";
       statusEl.textContent = `${ag.name} 차례${turnText} · ${elapsed}`;
     } else {
-      statusEl.textContent = "3자 대기 중 · 모두 응답 완료";
+      statusEl.textContent = "대기 중 · 모두 응답 완료";
     }
   }
 
@@ -1017,8 +1038,9 @@
     for (const it of items) {
       const ag = AGENT_INFO[it.source] || AGENT_INFO["agent-room"];
       const isMeeting = Boolean(it.meeting_id);
+      const modeTag = it.meeting_mode === "2way" ? "2인 " : it.meeting_mode === "3way" ? "3인 " : "";
       const badge = isMeeting
-        ? `<span class="turn-badge">회의 ${it.turn_index}/${it.max_turns}</span>`
+        ? `<span class="turn-badge">${modeTag}회의 ${it.turn_index}/${it.max_turns}</span>`
         : "";
       const sentTime = formatTimeHM(it.created_at);
       const replyTime = formatTimeHM(it.replied_at || it.created_at);
@@ -1117,8 +1139,13 @@
         method: "POST",
         body: JSON.stringify({
           message: outgoing.message,
-          target: isMeeting ? "agent-room" : $("room-single-target").value,
+          target: isMeeting
+            ? roomMeetingMode === "2way"
+              ? "gemini"
+              : "agent-room"
+            : $("room-single-target").value,
           meeting_turns: isMeeting ? roomTurns : 1,
+          meeting_mode: isMeeting ? roomMeetingMode : undefined,
           room_id: currentRoomId || undefined,
           client_msg_id: newClientMsgId(),
         }),
@@ -1201,17 +1228,48 @@
 
   // ---------- 모드/대상 UI ----------
   function syncModeUI() {
+    const preset = TURNS_PRESETS[roomMeetingMode] || TURNS_PRESETS["2way"];
+    if (!preset.options.includes(roomTurns)) {
+      roomTurns = preset.defaultTurns;
+    }
     sessionStorage.setItem(MODE_KEY, roomMode);
+    sessionStorage.setItem(MEETING_MODE_KEY, roomMeetingMode);
     sessionStorage.setItem(TURNS_KEY, String(roomTurns));
+
     document.querySelectorAll("#mode-toggle .mode-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.mode === roomMode);
     });
-    document.querySelectorAll("#turns-pills .pill").forEach((b) => {
-      b.classList.toggle("active", Number(b.dataset.turns) === roomTurns);
+    document.querySelectorAll("#meeting-mode-toggle .mode-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.meetingMode === roomMeetingMode);
     });
+
     const isMeeting = roomMode === "meeting";
-    $("turns-pills").classList.toggle("hidden", !isMeeting);
+    const mmToggle = $("meeting-mode-toggle");
+    if (mmToggle) mmToggle.classList.toggle("hidden", !isMeeting);
+
+    const pillsWrap = $("turns-pills");
+    if (pillsWrap) {
+      pillsWrap.classList.toggle("hidden", !isMeeting);
+      pillsWrap.innerHTML = preset.options
+        .map(
+          (n) =>
+            `<button type="button" class="pill${n === roomTurns ? " active" : ""}" data-turns="${n}">${n}턴</button>`
+        )
+        .join("");
+    }
     $("room-target-wrap").classList.toggle("hidden", isMeeting);
+
+    const hintEl = $("report-hint");
+    if (hintEl) {
+      if (!isMeeting) {
+        hintEl.textContent = "선택한 AI에게 1회 질문";
+      } else if (roomMeetingMode === "2way") {
+        hintEl.textContent = "제미나이 정찰 → 메타 뮤즈가 최종 .md 보고서 작성";
+      } else {
+        hintEl.textContent = "3자 토론 후 제미나이가 최종 .md 보고서 작성";
+      }
+    }
+
     $("room-input").placeholder = "";
     $("room-send-btn").textContent = "➤";
     $("room-send-btn").title = isMeeting ? "자동 회의 시작" : "보내기";
@@ -1274,12 +1332,27 @@
     });
   });
 
-  document.querySelectorAll("#turns-pills .pill").forEach((btn) => {
+  document.querySelectorAll("#meeting-mode-toggle .mode-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
-      roomTurns = Number(btn.dataset.turns);
+      const nextMode = btn.dataset.meetingMode;
+      if (!TURNS_PRESETS[nextMode]) return;
+      if (roomMeetingMode !== nextMode) {
+        roomMeetingMode = nextMode;
+        roomTurns = TURNS_PRESETS[nextMode].defaultTurns;
+      }
       syncModeUI();
     });
   });
+
+  const turnsPillsEl = $("turns-pills");
+  if (turnsPillsEl) {
+    turnsPillsEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".pill[data-turns]");
+      if (!btn) return;
+      roomTurns = Number(btn.dataset.turns);
+      syncModeUI();
+    });
+  }
 
   $("btn-refresh").addEventListener("click", async () => {
     await loadRooms().catch(() => {});

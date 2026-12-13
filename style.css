@@ -1,4 +1,4 @@
-/* 씽크룸(ThinkRoom) v3.5 · Deep Slate + Crisp Blue Theme */
+/* 씽크룸(ThinkRoom) v3.6 · Deep Slate + Crisp Blue Theme */
 :root {
   --tg-blue: #3390ec;
   --tg-blue-hover: #257ed6;
@@ -1757,4 +1757,34 @@ html, body {
     height: 30px;
     padding: 3px;
   }
+}
+
+/* ---------- v3.6 2인/3인 토글 + 클립 SVG 아이콘 ---------- */
+.attach-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #475569;
+}
+
+.attach-btn:hover {
+  color: #0f172a;
+}
+
+.attach-svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+
+.avatar.agent-room {
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+}
+
+.sender-name.agent-room {
+  color: var(--muse-color);
+}
+
+.meeting-mode-toggle {
+  flex-shrink: 0;
 }
