@@ -33,6 +33,8 @@
   // 멀티 방 상태
   let rooms = [];
   let currentRoomId = sessionStorage.getItem(ROOM_KEY) || "";
+  let roomSearchQuery = "";
+  const reportStore = Object.create(null);
   let defaultRoomId = "";
 
   // 첨부 상태(탭별 최대 5개까지 누적, 파일 객체는 전송 전까지 메모리에만 둔다)
@@ -326,36 +328,293 @@
     return String(text || "").replace(/^\[자동 회의 \d+\/\d+\]\s*/, "");
   }
 
+  // ---------- Telegram 포맷 · 안전 Markdown 렌더러 · .md 다운로드 ----------
+  const ROOM_COLORS = [
+    "linear-gradient(135deg,#54a9eb,#3390ec)",
+    "linear-gradient(135deg,#8b5cf6,#6d28d9)",
+    "linear-gradient(135deg,#10b981,#059669)",
+    "linear-gradient(135deg,#f59e0b,#d97706)",
+    "linear-gradient(135deg,#ec4899,#db2777)",
+    "linear-gradient(135deg,#06b6d4,#0891b2)",
+  ];
+
+  function roomAvatarStyle(roomId) {
+    let h = 0;
+    const s = String(roomId || "");
+    for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return ROOM_COLORS[h % ROOM_COLORS.length];
+  }
+
+  function roomInitial(name) {
+    const t = String(name || "방").trim();
+    return t ? t.charAt(0).toUpperCase() : "방";
+  }
+
+  function formatTimeHM(iso) {
+    if (!iso) return "";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "";
+    return d.toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+
+  function formatInlineMd(escaped) {
+    let s = escaped;
+    s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    s = s.replace(/__([^_]+)__/g, "<strong>$1</strong>");
+    s = s.replace(/(^|[^\*])\*([^\*\n]+)\*/g, "$1<em>$2</em>");
+    return s;
+  }
+
+  function renderMarkdown(raw) {
+    const text = String(raw == null ? "" : raw).replace(/\r\n/g, "\n");
+    const codeBlocks = [];
+    const withPlaceholders = text.replace(/```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g, (_, _lang, code) => {
+      const idx = codeBlocks.length;
+      codeBlocks.push(`<pre><code>${escapeText(code.replace(/\n$/, ""))}</code></pre>`);
+      return `\u0000CODEBLOCK_${idx}\u0000`;
+    });
+
+    const lines = withPlaceholders.split("\n");
+    const out = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i];
+      const trimmed = line.trim();
+
+      const cbMatch = trimmed.match(/^\u0000CODEBLOCK_(\d+)\u0000$/);
+      if (cbMatch) {
+        out.push(codeBlocks[Number(cbMatch[1])]);
+        i++;
+        continue;
+      }
+
+      if (!trimmed) {
+        i++;
+        continue;
+      }
+
+      // Horizontal rule
+      if (/^([-*_]){3,}$/.test(trimmed)) {
+        out.push("<hr />");
+        i++;
+        continue;
+      }
+
+      // Headings
+      const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
+      if (hMatch) {
+        const level = hMatch[1].length;
+        out.push(`<h${level}>${formatInlineMd(escapeText(hMatch[2].trim()))}</h${level}>`);
+        i++;
+        continue;
+      }
+
+      // Markdown table
+      if (
+        trimmed.includes("|") &&
+        i + 1 < lines.length &&
+        /^\s*\|?[\s:-]+\|[\s|:-]*$/.test(lines[i + 1].trim())
+      ) {
+        const splitRow = (r) =>
+          r
+            .trim()
+            .replace(/^\|/, "")
+            .replace(/\|$/, "")
+            .split("|")
+            .map((c) => formatInlineMd(escapeText(c.trim())));
+        const headers = splitRow(line);
+        i += 2;
+        const rows = [];
+        while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+          rows.push(splitRow(lines[i]));
+          i++;
+        }
+        const thead = `<thead><tr>${headers.map((h) => `<th>${h}</th>`).join("")}</tr></thead>`;
+        const tbody = `<tbody>${rows
+          .map((r) => `<tr>${headers.map((_, ci) => `<td>${r[ci] || ""}</td>`).join("")}</tr>`)
+          .join("")}</tbody>`;
+        out.push(`<div class="md-table-wrap"><table>${thead}${tbody}</table></div>`);
+        continue;
+      }
+
+      // Blockquote
+      if (/^>\s?/.test(trimmed)) {
+        const qLines = [];
+        while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+          qLines.push(formatInlineMd(escapeText(lines[i].trim().replace(/^>\s?/, ""))));
+          i++;
+        }
+        out.push(`<blockquote>${qLines.join("<br />")}</blockquote>`);
+        continue;
+      }
+
+      // Unordered list
+      if (/^[-*•]\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^[-*•]\s+/.test(lines[i].trim())) {
+          items.push(`<li>${formatInlineMd(escapeText(lines[i].trim().replace(/^[-*•]\s+/, "")))}</li>`);
+          i++;
+        }
+        out.push(`<ul>${items.join("")}</ul>`);
+        continue;
+      }
+
+      // Ordered list
+      if (/^\d+\.\s+/.test(trimmed)) {
+        const items = [];
+        while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+          items.push(`<li>${formatInlineMd(escapeText(lines[i].trim().replace(/^\d+\.\s+/, "")))}</li>`);
+          i++;
+        }
+        out.push(`<ol>${items.join("")}</ol>`);
+        continue;
+      }
+
+      // Paragraph
+      const pLines = [];
+      while (
+        i < lines.length &&
+        lines[i].trim() &&
+        !/^(#{1,4})\s+/.test(lines[i]) &&
+        !/^[-*•]\s+/.test(lines[i].trim()) &&
+        !/^\d+\.\s+/.test(lines[i].trim()) &&
+        !/^>\s?/.test(lines[i].trim()) &&
+        !/^\u0000CODEBLOCK_(\d+)\u0000$/.test(lines[i].trim())
+      ) {
+        pLines.push(formatInlineMd(escapeText(lines[i])));
+        i++;
+      }
+      out.push(`<p>${pLines.join("<br />")}</p>`);
+    }
+
+    return out.join("");
+  }
+
+  function renderAgentBody(raw) {
+    const src = String(raw == null ? "" : raw);
+    let out = "";
+    let last = 0;
+    ATTACH_BLOCK_RE.lastIndex = 0;
+    let match;
+    while ((match = ATTACH_BLOCK_RE.exec(src)) !== null) {
+      const seg = src.slice(last, match.index);
+      if (seg.trim()) out += renderMarkdown(seg);
+      out += renderAttachBox(match[1], match[2]);
+      last = ATTACH_BLOCK_RE.lastIndex;
+    }
+    const tail = src.slice(last);
+    if (tail.trim()) out += renderMarkdown(tail);
+    return out || escapeText(src);
+  }
+
+  function isFinalReportItem(it) {
+    if (!it || it.source !== "gemini") return false;
+    if (it.is_final_report) return true;
+    return Boolean(it.meeting_id && it.turn_index && it.max_turns && Number(it.turn_index) === Number(it.max_turns));
+  }
+
+  function downloadMarkdownReport(itemId) {
+    const entry = reportStore[itemId];
+    if (!entry) return;
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+    const safeRoom = String(entry.roomName || "AI비서실").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
+    const filename = `${safeRoom}_최종보고서_${stamp}.md`;
+    const blob = new Blob([entry.markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function copyMarkdownReport(itemId, btn) {
+    const entry = reportStore[itemId];
+    if (!entry) return;
+    try {
+      await navigator.clipboard.writeText(entry.markdown);
+      if (btn) {
+        const orig = btn.textContent;
+        btn.textContent = "복사됨 ✓";
+        setTimeout(() => {
+          btn.textContent = orig;
+        }, 1500);
+      }
+    } catch (_) {}
+  }
+
+  function smartScrollBottom(box, force = false) {
+    if (!box) return;
+    const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
+    if (force || nearBottom) {
+      box.scrollTop = box.scrollHeight;
+    }
+  }
+
+  function autoResizeTextarea(el) {
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 150)}px`;
+  }
+
   // ---------- 비서실 지시 탭 ----------
-  function renderDirect(items) {
+  function renderDirect(items, forceScroll = false) {
     const box = $("direct-list");
     const singles = items.filter((it) => !it.meeting_id);
     if (!singles.length) {
       box.innerHTML = `<div class="relay-pill">아직 1회 지시 내역이 없습니다.</div>`;
       return;
     }
+    const wasNearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
     box.innerHTML = singles
       .map((it) => {
         const ag = AGENT_INFO[it.source] || AGENT_INFO["agent-room"];
+        const sentTime = formatTimeHM(it.created_at);
+        const replyTime = formatTimeHM(it.replied_at || it.created_at);
         const userHtml = `
           <div class="msg-row user">
-            <div class="msg-meta"><span>나 → ${escapeText(ag.name)}</span></div>
-            <div class="bubble user">${renderMessageBody(it.message)}</div>
+            <div class="bubble user">
+              <div class="bubble-head"><span class="sender-name user-label">나 → ${escapeText(ag.name)}</span></div>
+              <div class="bubble-body">${renderMessageBody(it.message)}</div>
+              <div class="bubble-foot"><span>${escapeText(sentTime)}</span><span>✓✓</span></div>
+            </div>
           </div>`;
-        const replyHtml =
-          it.status === "done" && it.reply
-            ? `<div class="msg-row agent">
-                 <div class="msg-meta">
-                   <span class="avatar ${ag.cls}">${ag.short}</span>
-                   <span>${escapeText(ag.name)}</span>
-                 </div>
-                 <div class="bubble ${ag.cls}">${renderMessageBody(it.reply)}</div>
+        let replyHtml = `<div class="relay-pill">${escapeText(ag.name)} 응답 대기 중…</div>`;
+        if (it.status === "done" && it.reply) {
+          reportStore[it.id] = { markdown: it.reply, roomName: "비서실_지시" };
+          const showMdBar = it.source === "gemini" && (it.reply.length >= 600 || /^#{1,3}\s/m.test(it.reply));
+          const reportBar = showMdBar
+            ? `<div class="report-toolbar">
+                 <span class="report-badge">📄 Markdown 보고서 (.md)</span>
+                 <span class="report-actions">
+                   <button type="button" class="report-btn" data-copy-md="${escapeAttr(it.id)}">📋 복사</button>
+                   <button type="button" class="report-btn primary" data-download-md="${escapeAttr(it.id)}">📥 .md 다운로드</button>
+                 </span>
                </div>`
-            : `<div class="relay-pill">${escapeText(ag.name)} 응답 대기 중…</div>`;
+            : "";
+          replyHtml = `
+            <div class="msg-row agent${showMdBar ? " report-row" : ""}">
+              <span class="avatar ${ag.cls}">${ag.short}</span>
+              <div class="bubble agent-bubble ${ag.cls}${showMdBar ? " final-report" : ""}">
+                <div class="bubble-head">
+                  <span class="sender-name ${ag.cls}">${escapeText(ag.name)}</span>
+                </div>
+                ${reportBar}
+                <div class="bubble-body md-content">${renderAgentBody(it.reply)}</div>
+                <div class="bubble-foot"><span>${escapeText(replyTime)}</span></div>
+              </div>
+            </div>`;
+        }
         return userHtml + replyHtml;
       })
       .join("");
-    box.scrollTop = box.scrollHeight;
+    smartScrollBottom(box, forceScroll || wasNearBottom);
   }
 
   async function refreshDirect() {
@@ -398,8 +657,10 @@
         }),
       });
       $("direct-input").value = "";
+      autoResizeTextarea($("direct-input"));
       clearAttachment("direct");
       await refreshDirect();
+      smartScrollBottom($("direct-list"), true);
     } catch (err) {
       setAttachError("direct", `전송 실패: ${err.message || err}`);
     } finally {
@@ -412,6 +673,17 @@
     return rooms.find((r) => r.id === currentRoomId) || null;
   }
 
+  function syncRoomHeader() {
+    const room = currentRoom();
+    const name = room ? room.name : "대화방";
+    $("room-title").textContent = name;
+    const avatar = $("room-avatar-badge");
+    if (avatar) {
+      avatar.textContent = roomInitial(name);
+      avatar.style.background = roomAvatarStyle(room ? room.id : "default");
+    }
+  }
+
   function renderRoomList() {
     const list = $("room-list");
     if (!list) return;
@@ -419,19 +691,38 @@
       list.innerHTML = `<li class="room-empty">방을 불러오는 중…</li>`;
       return;
     }
-    list.innerHTML = rooms
+    const q = roomSearchQuery.trim().toLowerCase();
+    const filtered = q ? rooms.filter((r) => String(r.name || "").toLowerCase().includes(q)) : rooms;
+    if (!filtered.length) {
+      list.innerHTML = `<li class="room-empty">검색 결과가 없습니다.</li>`;
+      return;
+    }
+    list.innerHTML = filtered
       .map((room) => {
         const active = room.id === currentRoomId ? " active" : "";
         const pinned = room.pinned ? " pinned" : "";
         const pending = room.pending_count
           ? `<span class="room-pending" title="응답 대기">${room.pending_count}</span>`
           : "";
+        const timeStr = formatTimeHM(room.updated_at);
+        const countStr = `메시지 ${room.message_count || 0}건`;
         return `
           <li class="room-item${active}${pinned}" data-room-id="${escapeAttr(room.id)}">
             <button type="button" class="room-open" data-room-open="${escapeAttr(room.id)}">
-              <span class="room-pin">${room.pinned ? "📌" : ""}</span>
-              <span class="room-name">${escapeText(room.name)}</span>
-              ${pending}
+              <span class="room-avatar" style="background:${roomAvatarStyle(room.id)}">${escapeText(roomInitial(room.name))}</span>
+              <span class="room-info">
+                <span class="room-row-top">
+                  <span class="room-name">${escapeText(room.name)}</span>
+                  <span class="room-time">${escapeText(timeStr)}</span>
+                </span>
+                <span class="room-row-bottom">
+                  <span class="room-preview">${escapeText(countStr)}</span>
+                  <span class="room-badges">
+                    ${room.pinned ? '<span class="room-pin" title="고정됨">📌</span>' : ""}
+                    ${pending}
+                  </span>
+                </span>
+              </span>
             </button>
             <span class="room-actions">
               <button type="button" class="room-act" data-room-act="pin" data-room-id="${escapeAttr(room.id)}"
@@ -462,8 +753,7 @@
     }
     sessionStorage.setItem(ROOM_KEY, currentRoomId);
     renderRoomList();
-    const room = currentRoom();
-    $("room-title").textContent = room ? room.name : "대화방";
+    syncRoomHeader();
     return data;
   }
 
@@ -473,8 +763,7 @@
     sessionStorage.setItem(ROOM_KEY, roomId);
     closeMobileSidebar();
     renderRoomList();
-    const room = currentRoom();
-    $("room-title").textContent = room ? room.name : "대화방";
+    syncRoomHeader();
     setRoomError("");
     await refreshRoom();
   }
@@ -559,17 +848,21 @@
   }
 
   // ---------- 에이전트 채팅방 탭 ----------
-  function renderRoom(items) {
+  function renderRoom(items, forceScroll = false) {
     const box = $("room-feed");
     const hasPending = items.some((it) => it.status === "pending");
-    $("room-status").textContent = hasPending ? "다음 답변을 기다려요" : "모두 응답 완료";
+    $("room-status").textContent = hasPending
+      ? "메타 뮤즈 · 피클AI · 제미나이 · 답변 작성 중…"
+      : "메타 뮤즈 · 피클AI · 제미나이 · 모두 응답 완료";
 
     if (!items.length) {
       const name = currentRoom() ? currentRoom().name : "이 방";
-      box.innerHTML = `<div class="relay-pill">${escapeText(name)}에 아직 대화가 없습니다. 새 대화를 시작해 보세요.</div>`;
+      box.innerHTML = `<div class="relay-pill">${escapeText(name)}에 아직 대화가 없습니다. 새 주제를 입력해 회의를 시작해 보세요.</div>`;
       return;
     }
 
+    const wasNearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
+    const roomName = currentRoom() ? currentRoom().name : "회의실";
     const html = [];
     for (const it of items) {
       const ag = AGENT_INFO[it.source] || AGENT_INFO["agent-room"];
@@ -577,39 +870,63 @@
       const badge = isMeeting
         ? `<span class="turn-badge">회의 ${it.turn_index}/${it.max_turns}</span>`
         : "";
+      const sentTime = formatTimeHM(it.created_at);
+      const replyTime = formatTimeHM(it.replied_at || it.created_at);
 
       if (!isMeeting) {
         html.push(`
           <div class="msg-row user">
-            <div class="msg-meta"><span>나 → ${escapeText(ag.name)}</span></div>
-            <div class="bubble user">${renderMessageBody(it.message)}</div>
+            <div class="bubble user">
+              <div class="bubble-head"><span class="sender-name user-label">나 → ${escapeText(ag.name)}</span></div>
+              <div class="bubble-body">${renderMessageBody(it.message)}</div>
+              <div class="bubble-foot"><span>${escapeText(sentTime)}</span><span>✓✓</span></div>
+            </div>
           </div>`);
       } else if (it.turn_index === 1) {
         html.push(`
           <div class="msg-row user">
-            <div class="msg-meta"><span>나</span>${badge}</div>
-            <div class="bubble user">${renderMessageBody(stripTurnPrefix(it.message))}</div>
+            <div class="bubble user">
+              <div class="bubble-head"><span class="sender-name user-label">나</span>${badge}</div>
+              <div class="bubble-body">${renderMessageBody(stripTurnPrefix(it.message))}</div>
+              <div class="bubble-foot"><span>${escapeText(sentTime)}</span><span>✓✓</span></div>
+            </div>
           </div>`);
       } else {
+        const finalNote = isFinalReportItem(it) ? " (최종 .md 보고서 작성)" : "";
         html.push(
-          `<div class="relay-pill">🤝 회의 ${it.turn_index}/${it.max_turns} · ${escapeText(ag.name)}에게 전달 중</div>`
+          `<div class="relay-pill">🤝 회의 ${it.turn_index}/${it.max_turns} · ${escapeText(ag.name)}${finalNote}</div>`
         );
       }
 
       if (it.status === "done" && it.reply) {
+        const finalReport = isFinalReportItem(it);
+        reportStore[it.id] = { markdown: it.reply, roomName };
+        const reportBar = finalReport
+          ? `<div class="report-toolbar">
+               <span class="report-badge">📄 최종 Markdown 보고서 (.md · ${it.reply.length.toLocaleString("ko-KR")}자)</span>
+               <span class="report-actions">
+                 <button type="button" class="report-btn" data-copy-md="${escapeAttr(it.id)}">📋 복사</button>
+                 <button type="button" class="report-btn primary" data-download-md="${escapeAttr(it.id)}">📥 .md 다운로드</button>
+               </span>
+             </div>`
+          : "";
         html.push(`
-          <div class="msg-row agent">
-            <div class="msg-meta">
-              <span class="avatar ${ag.cls}">${ag.short}</span>
-              <span>${escapeText(ag.name)}</span>
-              ${badge}
+          <div class="msg-row agent${finalReport ? " report-row" : ""}">
+            <span class="avatar ${ag.cls}">${ag.short}</span>
+            <div class="bubble agent-bubble ${ag.cls}${finalReport ? " final-report" : ""}">
+              <div class="bubble-head">
+                <span class="sender-name ${ag.cls}">${escapeText(ag.name)}</span>
+                ${badge}
+              </div>
+              ${reportBar}
+              <div class="bubble-body md-content">${renderAgentBody(it.reply)}</div>
+              <div class="bubble-foot"><span>${escapeText(replyTime)}</span></div>
             </div>
-            <div class="bubble ${ag.cls}">${renderMessageBody(it.reply)}</div>
           </div>`);
       }
     }
     box.innerHTML = html.join("");
-    box.scrollTop = box.scrollHeight;
+    smartScrollBottom(box, forceScroll || wasNearBottom);
   }
 
   async function refreshRoom() {
@@ -644,9 +961,11 @@
         }),
       });
       $("room-input").value = "";
+      autoResizeTextarea($("room-input"));
       clearAttachment("room");
       await loadRooms();
       await refreshRoom();
+      smartScrollBottom($("room-feed"), true);
     } catch (err) {
       setAttachError("room", `전송 실패: ${err.message || err}`);
     } finally {
@@ -724,7 +1043,8 @@
     $("room-input").placeholder = isMeeting
       ? `${roomTurns}턴 자동 회의 주제를 입력하세요 (뮤즈 → 피클 → 제미나이)...`
       : "선택한 AI에게 1회 질문을 입력하세요...";
-    $("room-send-btn").textContent = isMeeting ? "시작" : "보내기";
+    $("room-send-btn").textContent = "➤";
+    $("room-send-btn").title = isMeeting ? "자동 회의 시작" : "보내기";
   }
 
   function startApp() {
@@ -790,6 +1110,45 @@
   });
 
   $("btn-logout").addEventListener("click", () => logout(""));
+
+  // Telegram 스타일 입력 UX: Enter 전송 / Shift+Enter 줄바꿈 + 자동 높이 조절
+  [
+    ["direct-input", "direct-form"],
+    ["room-input", "room-form"],
+  ].forEach(([inputId, formId]) => {
+    const el = $(inputId);
+    const form = $(formId);
+    if (!el || !form) return;
+    el.addEventListener("input", () => autoResizeTextarea(el));
+    el.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        form.requestSubmit();
+      }
+    });
+  });
+
+  // 대화방 실시간 검색
+  const searchInput = $("room-search");
+  if (searchInput) {
+    searchInput.addEventListener("input", () => {
+      roomSearchQuery = searchInput.value || "";
+      renderRoomList();
+    });
+  }
+
+  // .md 보고서 다운로드 & 복사 버튼 위임 이벤트
+  document.addEventListener("click", (e) => {
+    const dl = e.target.closest("[data-download-md]");
+    if (dl) {
+      downloadMarkdownReport(dl.dataset.downloadMd);
+      return;
+    }
+    const cp = e.target.closest("[data-copy-md]");
+    if (cp) {
+      copyMarkdownReport(cp.dataset.copyMd, cp);
+    }
+  });
 
   window.handleGoogleCredential = async (response) => {
     try {
