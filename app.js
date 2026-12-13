@@ -1259,17 +1259,6 @@
     }
     $("room-target-wrap").classList.toggle("hidden", isMeeting);
 
-    const hintEl = $("report-hint");
-    if (hintEl) {
-      if (!isMeeting) {
-        hintEl.textContent = "선택한 AI에게 1회 질문";
-      } else if (roomMeetingMode === "2way") {
-        hintEl.textContent = "제미나이 정찰 → 메타 뮤즈가 최종 .md 보고서 작성";
-      } else {
-        hintEl.textContent = "3자 토론 후 제미나이가 최종 .md 보고서 작성";
-      }
-    }
-
     $("room-input").placeholder = "";
     $("room-send-btn").textContent = "➤";
     $("room-send-btn").title = isMeeting ? "자동 회의 시작" : "보내기";
@@ -1302,7 +1291,7 @@
     }, 28000);
     statusTicker = setInterval(() => {
       if (!document.hidden) updateRoomStatusLine();
-    }, 5000);
+    }, 1000);
   }
 
   // ---------- 이벤트 배선 ----------
