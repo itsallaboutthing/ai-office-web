@@ -11,8 +11,8 @@
   const ROOM_KEY = "ai_office_current_room";
 
   const TURNS_PRESETS = {
-    "2way": { options: [2, 4, 6, 8, 10, 12], defaultTurns: 4 },
-    "3way": { options: [3, 6, 9, 12, 15], defaultTurns: 6 },
+    "2way": { options: [2, 4, 6], defaultTurns: 4 },
+    "3way": { options: [3, 6, 9], defaultTurns: 6 },
   };
 
   const ATTACH_EXTS = [".txt", ".md", ".csv", ".json", ".pdf", ".docx", ".xlsx"];
