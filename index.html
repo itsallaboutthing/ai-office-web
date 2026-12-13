@@ -56,8 +56,8 @@
       </div>
 
       <nav class="tabs" role="tablist">
-        <button class="tab-btn active" data-tab="direct" type="button">비서실 지시</button>
-        <button class="tab-btn" data-tab="room" type="button">에이전트 채팅방</button>
+        <button class="tab-btn active" data-tab="direct" type="button">다이렉트</button>
+        <button class="tab-btn" data-tab="room" type="button">씽크룸</button>
       </nav>
 
       <div class="top-actions">
@@ -66,7 +66,7 @@
       </div>
     </header>
 
-    <!-- 탭 1: 비서실 지시 (1회 질문, 25초 폴링, 즉시 ack) -->
+    <!-- 탭 1: 다이렉트 (1회 질문, 25초 폴링, 즉시 ack) -->
     <section id="tab-direct" class="tab-panel active">
       <div class="direct-shell">
         <div class="chat-header target-bar">
@@ -78,7 +78,7 @@
               <button type="button" class="pill" data-target="gemini">제미나이</button>
             </div>
           </div>
-          <span class="header-hint">1회 개별 지시</span>
+          <span class="header-hint">1:1 다이렉트</span>
         </div>
 
         <div id="direct-list" class="feed-list tg-wallpaper"></div>

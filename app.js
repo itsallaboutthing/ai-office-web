@@ -560,7 +560,7 @@
     const pad = (n) => String(n).padStart(2, "0");
     const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
     const safeRoom = String(entry.roomName || "씽크룸").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
-    const filename = `${safeRoom}_최종보고서_${stamp}.md`;
+    const filename = `${safeRoom}_씽크룸_최종보고서_${stamp}.md`;
     const blob = new Blob([entry.markdown], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -697,7 +697,7 @@
     el.style.height = `${Math.min(el.scrollHeight, 150)}px`;
   }
 
-  // ---------- 비서실 지시 탭 ----------
+  // ---------- 다이렉트 탭 ----------
   function renderDirect(items, forceScroll = false) {
     const box = $("direct-list");
     const singles = items.filter((it) => !it.meeting_id);
@@ -705,7 +705,7 @@
     if (!forceScroll && sig === lastDirectSignature) return;
     lastDirectSignature = sig;
     if (!singles.length) {
-      box.innerHTML = `<div class="relay-pill">아직 1회 지시 내역이 없습니다.</div>`;
+      box.innerHTML = `<div class="relay-pill">아직 다이렉트 대화 내역이 없습니다.</div>`;
       return;
     }
     const wasNearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
@@ -727,11 +727,11 @@
             ? `<div class="relay-pill cancelled">⏹ 요청이 중단되었습니다</div>`
             : `<div class="relay-pill">${escapeText(ag.name)} 응답 대기 중…</div>`;
         if (it.status === "done" && it.reply) {
-          reportStore[it.id] = { markdown: it.reply, roomName: "비서실_지시" };
+          reportStore[it.id] = { markdown: it.reply, roomName: "다이렉트" };
           const showMdBar = it.source === "gemini" && (it.reply.length >= 600 || /^#{1,5}\s/m.test(it.reply) || /\|[\s:-]+\|/.test(it.reply));
           const reportBar = showMdBar
             ? `<div class="report-toolbar">
-                 <span class="report-badge">📄 Markdown 보고서 (.md)</span>
+                 <span class="report-badge">📄 씽크룸 보고서 (.md)</span>
                  <span class="report-actions">
                    <button type="button" class="report-btn" data-copy-md="${escapeAttr(it.id)}">📋 복사</button>
                    <button type="button" class="report-btn primary" data-download-md="${escapeAttr(it.id)}">📥 .md 다운로드</button>
@@ -1059,7 +1059,7 @@
         }
         const reportBar = finalReport
           ? `<div class="report-toolbar">
-               <span class="report-badge">📄 최종 Markdown 보고서 (.md · ${it.reply.length.toLocaleString("ko-KR")}자)</span>
+               <span class="report-badge">📄 씽크룸 최종 보고서 (.md · ${it.reply.length.toLocaleString("ko-KR")}자)</span>
                <span class="report-actions">
                  <button type="button" class="report-btn" data-copy-md="${escapeAttr(it.id)}">📋 복사</button>
                  <button type="button" class="report-btn primary" data-download-md="${escapeAttr(it.id)}">📥 보고서 .md</button>
