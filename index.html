@@ -54,46 +54,84 @@
       <div id="direct-list" class="feed-list"></div>
 
       <form id="direct-form" class="composer">
-        <textarea id="direct-input" rows="2" placeholder="선택한 AI에게 1회 지시를 입력하세요..."></textarea>
-        <button type="submit" class="send-btn">보내기</button>
+        <div class="attach-bar">
+          <button type="button" id="direct-attach-btn" class="attach-btn" title="파일 첨부(최대 5개)">📎</button>
+          <input type="file" id="direct-file-input" class="attach-input" accept=".txt,.md,.csv,.json,.pdf,.docx,.xlsx" multiple />
+          <div id="direct-attach-badge" class="attach-badge hidden"></div>
+          <div id="direct-attach-progress" class="attach-progress hidden"></div>
+          <div id="direct-attach-error" class="attach-error hidden"></div>
+          <span class="attach-hint">txt·md·csv·json·pdf·docx·xlsx / 최대 5개(각 5MB)</span>
+        </div>
+        <div class="composer-row">
+          <textarea id="direct-input" rows="2" maxlength="4000" placeholder="선택한 AI에게 1회 지시를 입력하세요..."></textarea>
+          <button type="submit" id="direct-send-btn" class="send-btn">보내기</button>
+        </div>
       </form>
     </section>
 
-    <!-- 탭 2: 에이전트 채팅방 (28초 동기화, 3자 자동 회의) -->
+    <!-- 탭 2: 에이전트 채팅방 (28초 동기화, 주제별 멀티 방, 3자 자동 회의) -->
     <section id="tab-room" class="tab-panel hidden">
-      <div class="room-toolbar">
-        <span id="room-status" class="status-text">대기 중</span>
-        <div class="room-tools">
-          <button id="btn-clear-ui" class="mini-btn" type="button">정리</button>
-          <button id="btn-restore-ui" class="mini-btn" type="button">되돌리기</button>
+      <div class="room-layout">
+        <aside id="room-sidebar" class="room-sidebar">
+          <div class="room-sidebar-head">
+            <button id="room-sidebar-toggle" class="room-sidebar-toggle" type="button" aria-expanded="false">
+              <span>💬 대화방</span><span class="caret">▾</span>
+            </button>
+            <span id="room-title" class="room-title">대화방</span>
+            <button id="btn-new-room" class="mini-btn" type="button">+ 새 방</button>
+          </div>
+          <ul id="room-list" class="room-list"></ul>
+        </aside>
+
+        <div class="room-main">
+          <div class="room-toolbar">
+            <div class="room-toolbar-left">
+              <span id="room-status" class="status-text">대기 중</span>
+              <span id="room-error" class="room-error hidden"></span>
+            </div>
+            <div class="room-tools">
+              <button id="btn-clear-ui" class="mini-btn" type="button">정리</button>
+              <button id="btn-restore-ui" class="mini-btn" type="button">되돌리기</button>
+            </div>
+          </div>
+
+          <div id="room-feed" class="feed-list"></div>
+
+          <div class="meeting-controls">
+            <div class="mode-toggle" id="mode-toggle">
+              <button type="button" class="mode-btn" data-mode="once">💬 1회 질문</button>
+              <button type="button" class="mode-btn active" data-mode="meeting">🤝 자동 회의</button>
+            </div>
+            <div class="turns-pills" id="turns-pills">
+              <button type="button" class="pill" data-turns="3">3턴</button>
+              <button type="button" class="pill active" data-turns="6">6턴</button>
+              <button type="button" class="pill" data-turns="9">9턴</button>
+            </div>
+            <div id="room-target-wrap" class="room-target-wrap hidden">
+              <select id="room-single-target" aria-label="1회 질문 대상">
+                <option value="agent-room">메타 뮤즈</option>
+                <option value="pickle">피클AI</option>
+                <option value="gemini">제미나이</option>
+              </select>
+            </div>
+          </div>
+
+          <form id="room-form" class="composer">
+            <div class="attach-bar">
+              <button type="button" id="room-attach-btn" class="attach-btn" title="파일 첨부(최대 5개)">📎</button>
+              <input type="file" id="room-file-input" class="attach-input" accept=".txt,.md,.csv,.json,.pdf,.docx,.xlsx" multiple />
+              <div id="room-attach-badge" class="attach-badge hidden"></div>
+              <div id="room-attach-progress" class="attach-progress hidden"></div>
+              <div id="room-attach-error" class="attach-error hidden"></div>
+              <span class="attach-hint">txt·md·csv·json·pdf·docx·xlsx / 최대 5개(각 5MB)</span>
+            </div>
+            <div class="composer-row">
+              <textarea id="room-input" rows="2" maxlength="4000" placeholder="6턴 자동 회의 주제를 입력하세요 (뮤즈 → 피클 → 제미나이)..."></textarea>
+              <button type="submit" id="room-send-btn" class="send-btn">시작</button>
+            </div>
+          </form>
         </div>
       </div>
-
-      <div id="room-feed" class="feed-list"></div>
-
-      <div class="meeting-controls">
-        <div class="mode-toggle" id="mode-toggle">
-          <button type="button" class="mode-btn" data-mode="once">💬 1회 질문</button>
-          <button type="button" class="mode-btn active" data-mode="meeting">🤝 자동 회의</button>
-        </div>
-        <div class="turns-pills" id="turns-pills">
-          <button type="button" class="pill" data-turns="3">3턴</button>
-          <button type="button" class="pill active" data-turns="6">6턴</button>
-          <button type="button" class="pill" data-turns="9">9턴</button>
-        </div>
-        <div id="room-target-wrap" class="room-target-wrap hidden">
-          <select id="room-single-target" aria-label="1회 질문 대상">
-            <option value="agent-room">메타 뮤즈</option>
-            <option value="pickle">피클AI</option>
-            <option value="gemini">제미나이</option>
-          </select>
-        </div>
-      </div>
-
-      <form id="room-form" class="composer">
-        <textarea id="room-input" rows="2" placeholder="6턴 자동 회의 주제를 입력하세요 (뮤즈 → 피클 → 제미나이)..."></textarea>
-        <button type="submit" class="send-btn">시작</button>
-      </form>
     </section>
   </div>
 
