@@ -35,6 +35,11 @@
   let currentRoomId = sessionStorage.getItem(ROOM_KEY) || "";
   let roomSearchQuery = "";
   const reportStore = Object.create(null);
+  const meetingExportStore = Object.create(null);
+  let lastRoomSignature = "";
+  let lastDirectSignature = "";
+  let lastRoomItems = [];
+  let statusTicker = null;
   let defaultRoomId = "";
 
   // 첨부 상태(탭별 최대 5개까지 누적, 파일 객체는 전송 전까지 메모리에만 둔다)
@@ -47,13 +52,41 @@
     return sessionStorage.getItem(TOKEN_KEY) || "";
   }
 
+  function clearReportStores() {
+    Object.keys(reportStore).forEach((k) => delete reportStore[k]);
+    Object.keys(meetingExportStore).forEach((k) => delete meetingExportStore[k]);
+  }
+
+  function initGoogleSignIn() {
+    const wrap = $("g_id_signin");
+    if (!wrap) return;
+    if (window.google && window.google.accounts && GOOGLE_CLIENT_ID) {
+      wrap.innerHTML = "";
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: window.handleGoogleCredential,
+      });
+      window.google.accounts.id.renderButton(wrap, {
+        theme: "outline",
+        size: "large",
+        width: 260,
+      });
+    }
+  }
+
   function logout(msg) {
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(EMAIL_KEY);
     clearInterval(directTimer);
     clearInterval(roomTimer);
+    clearInterval(statusTicker);
+    clearReportStores();
+    lastRoomSignature = "";
+    lastDirectSignature = "";
+    lastRoomItems = [];
     $("app-screen").classList.add("hidden");
     $("login-screen").classList.remove("hidden");
+    initGoogleSignIn();
     if (msg) {
       $("login-error").textContent = msg;
       $("login-error").classList.remove("hidden");
@@ -360,6 +393,10 @@
   function formatInlineMd(escaped) {
     let s = escaped;
     s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+    s = s.replace(
+      /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+    );
     s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     s = s.replace(/__([^_]+)__/g, "<strong>$1</strong>");
     s = s.replace(/(^|[^\*])\*([^\*\n]+)\*/g, "$1<em>$2</em>");
@@ -403,7 +440,7 @@
       }
 
       // Headings
-      const hMatch = line.match(/^(#{1,4})\s+(.+)$/);
+      const hMatch = line.match(/^(#{1,5})\s+(.+)$/);
       if (hMatch) {
         const level = hMatch[1].length;
         out.push(`<h${level}>${formatInlineMd(escapeText(hMatch[2].trim()))}</h${level}>`);
@@ -477,7 +514,8 @@
       while (
         i < lines.length &&
         lines[i].trim() &&
-        !/^(#{1,4})\s+/.test(lines[i]) &&
+        !/^(#{1,5})\s+/.test(lines[i]) &&
+        !/^([-*_]){3,}$/.test(lines[i].trim()) &&
         !/^[-*•]\s+/.test(lines[i].trim()) &&
         !/^\d+\.\s+/.test(lines[i].trim()) &&
         !/^>\s?/.test(lines[i].trim()) &&
@@ -549,6 +587,102 @@
     } catch (_) {}
   }
 
+  function buildMeetingTranscriptMd(meetingId, items, roomName) {
+    const turns = items
+      .filter((x) => x.meeting_id === meetingId)
+      .sort((a, b) => (Number(a.turn_index || 0) - Number(b.turn_index || 0)));
+    if (!turns.length) return "";
+    const first = turns[0];
+    const topic = stripTurnPrefix(first.topic || first.message || "");
+    const lines = [
+      `# ${roomName || "AI 비서실"} · 3자 자동 회의 전체 기록`,
+      "",
+      `- **일시**: ${first.created_at || ""}`,
+      `- **총 턴 수**: ${first.max_turns || turns.length}턴`,
+      "",
+      "## 회의 주제 및 첨부 자료",
+      "",
+      topic,
+      "",
+    ];
+    for (const t of turns) {
+      const ag = AGENT_INFO[t.source] || AGENT_INFO["agent-room"];
+      const suffix = isFinalReportItem(t) ? " (최종 결론 보고서)" : "";
+      lines.push(`## ${t.turn_index || "?"}턴 · ${ag.name}${suffix}`);
+      lines.push("");
+      if (t.status === "done" && t.reply) {
+        lines.push(t.reply);
+      } else if (t.status === "cancelled") {
+        lines.push("*(회의가 중단되었습니다)*");
+      } else {
+        lines.push("*(응답 대기 중)*");
+      }
+      lines.push("");
+    }
+    return lines.join("\n");
+  }
+
+  function downloadMeetingMarkdown(meetingId) {
+    const entry = meetingExportStore[meetingId];
+    if (!entry) return;
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+    const safeRoom = String(entry.roomName || "AI비서실").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
+    const filename = `${safeRoom}_회의전체_${stamp}.md`;
+    const blob = new Blob([entry.markdown], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function itemsSignature(items, roomId) {
+    return (
+      String(roomId || "") +
+      "::" +
+      items
+        .map((it) => `${it.id}|${it.status}|${(it.reply || "").length}|${it.replied_at || ""}|${it.cancelled_at || ""}`)
+        .join(";")
+    );
+  }
+
+  function formatElapsed(iso) {
+    if (!iso) return "";
+    const diffSec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+    if (diffSec < 60) return `${diffSec}초 경과`;
+    const mins = Math.floor(diffSec / 60);
+    const secs = diffSec % 60;
+    return `${mins}분 ${secs}초 경과`;
+  }
+
+  function updateRoomStatusLine() {
+    const statusEl = $("room-status");
+    const cancelBtn = $("btn-cancel-meeting");
+    if (!statusEl) return;
+    const pending = lastRoomItems.find((it) => it.status === "pending");
+    if (cancelBtn) cancelBtn.classList.toggle("hidden", !pending);
+    if (pending) {
+      const ag = AGENT_INFO[pending.source] || AGENT_INFO["agent-room"];
+      const elapsed = formatElapsed(pending.created_at);
+      const turnText = pending.meeting_id ? ` (${pending.turn_index}/${pending.max_turns}턴)` : "";
+      statusEl.textContent = `${ag.name} 차례${turnText} · ${elapsed}`;
+    } else {
+      statusEl.textContent = "메타 뮤즈 · 피클AI · 제미나이 · 모두 응답 완료";
+    }
+  }
+
+  function newClientMsgId() {
+    if (window.crypto && typeof window.crypto.randomUUID === "function") {
+      return window.crypto.randomUUID();
+    }
+    return `msg_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+  }
+
   function smartScrollBottom(box, force = false) {
     if (!box) return;
     const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
@@ -567,6 +701,9 @@
   function renderDirect(items, forceScroll = false) {
     const box = $("direct-list");
     const singles = items.filter((it) => !it.meeting_id);
+    const sig = itemsSignature(singles, "direct");
+    if (!forceScroll && sig === lastDirectSignature) return;
+    lastDirectSignature = sig;
     if (!singles.length) {
       box.innerHTML = `<div class="relay-pill">아직 1회 지시 내역이 없습니다.</div>`;
       return;
@@ -585,10 +722,13 @@
               <div class="bubble-foot"><span>${escapeText(sentTime)}</span><span>✓✓</span></div>
             </div>
           </div>`;
-        let replyHtml = `<div class="relay-pill">${escapeText(ag.name)} 응답 대기 중…</div>`;
+        let replyHtml =
+          it.status === "cancelled"
+            ? `<div class="relay-pill cancelled">⏹ 요청이 중단되었습니다</div>`
+            : `<div class="relay-pill">${escapeText(ag.name)} 응답 대기 중…</div>`;
         if (it.status === "done" && it.reply) {
           reportStore[it.id] = { markdown: it.reply, roomName: "비서실_지시" };
-          const showMdBar = it.source === "gemini" && (it.reply.length >= 600 || /^#{1,3}\s/m.test(it.reply));
+          const showMdBar = it.source === "gemini" && (it.reply.length >= 600 || /^#{1,5}\s/m.test(it.reply) || /\|[\s:-]+\|/.test(it.reply));
           const reportBar = showMdBar
             ? `<div class="report-toolbar">
                  <span class="report-badge">📄 Markdown 보고서 (.md)</span>
@@ -654,6 +794,7 @@
           target: directTarget,
           meeting_turns: 1,
           room_id: defaultRoomId || undefined,
+          client_msg_id: newClientMsgId(),
         }),
       });
       $("direct-input").value = "";
@@ -760,6 +901,9 @@
   async function selectRoom(roomId) {
     if (!roomId) return;
     currentRoomId = roomId;
+    lastRoomSignature = "";
+    lastDirectSignature = "";
+    clearReportStores();
     sessionStorage.setItem(ROOM_KEY, roomId);
     closeMobileSidebar();
     renderRoomList();
@@ -839,21 +983,27 @@
     }
   }
 
-  function closeMobileSidebar() {
+  function setMobileSidebar(open) {
     const sidebar = $("room-sidebar");
-    if (!sidebar) return;
-    sidebar.classList.remove("open");
+    const backdrop = $("drawer-backdrop");
     const toggle = $("room-sidebar-toggle");
-    if (toggle) toggle.setAttribute("aria-expanded", "false");
+    if (sidebar) sidebar.classList.toggle("open", open);
+    if (backdrop) backdrop.classList.toggle("hidden", !open);
+    if (toggle) toggle.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
+  function closeMobileSidebar() {
+    setMobileSidebar(false);
   }
 
   // ---------- 에이전트 채팅방 탭 ----------
   function renderRoom(items, forceScroll = false) {
+    lastRoomItems = items;
+    updateRoomStatusLine();
     const box = $("room-feed");
-    const hasPending = items.some((it) => it.status === "pending");
-    $("room-status").textContent = hasPending
-      ? "메타 뮤즈 · 피클AI · 제미나이 · 답변 작성 중…"
-      : "메타 뮤즈 · 피클AI · 제미나이 · 모두 응답 완료";
+    const sig = itemsSignature(items, currentRoomId);
+    if (!forceScroll && sig === lastRoomSignature) return;
+    lastRoomSignature = sig;
 
     if (!items.length) {
       const name = currentRoom() ? currentRoom().name : "이 방";
@@ -901,12 +1051,19 @@
       if (it.status === "done" && it.reply) {
         const finalReport = isFinalReportItem(it);
         reportStore[it.id] = { markdown: it.reply, roomName };
+        if (finalReport && it.meeting_id) {
+          meetingExportStore[it.meeting_id] = {
+            markdown: buildMeetingTranscriptMd(it.meeting_id, items, roomName),
+            roomName,
+          };
+        }
         const reportBar = finalReport
           ? `<div class="report-toolbar">
                <span class="report-badge">📄 최종 Markdown 보고서 (.md · ${it.reply.length.toLocaleString("ko-KR")}자)</span>
                <span class="report-actions">
                  <button type="button" class="report-btn" data-copy-md="${escapeAttr(it.id)}">📋 복사</button>
-                 <button type="button" class="report-btn primary" data-download-md="${escapeAttr(it.id)}">📥 .md 다운로드</button>
+                 <button type="button" class="report-btn primary" data-download-md="${escapeAttr(it.id)}">📥 보고서 .md</button>
+                 ${it.meeting_id ? `<button type="button" class="report-btn" data-download-meeting="${escapeAttr(it.meeting_id)}">📦 회의 전체 .md</button>` : ""}
                </span>
              </div>`
           : "";
@@ -923,6 +1080,11 @@
               <div class="bubble-foot"><span>${escapeText(replyTime)}</span></div>
             </div>
           </div>`);
+      }
+      if (it.status === "cancelled") {
+        html.push(
+          `<div class="relay-pill cancelled">⏹ ${escapeText(ag.name)} 차례에서 회의가 중단되었습니다</div>`
+        );
       }
     }
     box.innerHTML = html.join("");
@@ -958,6 +1120,7 @@
           target: isMeeting ? "agent-room" : $("room-single-target").value,
           meeting_turns: isMeeting ? roomTurns : 1,
           room_id: currentRoomId || undefined,
+          client_msg_id: newClientMsgId(),
         }),
       });
       $("room-input").value = "";
@@ -991,9 +1154,18 @@
   $("room-sidebar-toggle").addEventListener("click", () => {
     const sidebar = $("room-sidebar");
     const open = !sidebar.classList.contains("open");
-    sidebar.classList.toggle("open", open);
-    $("room-sidebar-toggle").setAttribute("aria-expanded", open ? "true" : "false");
+    setMobileSidebar(open);
   });
+
+  const mobileDrawerBtn = $("btn-mobile-drawer");
+  if (mobileDrawerBtn) {
+    mobileDrawerBtn.addEventListener("click", () => setMobileSidebar(true));
+  }
+
+  const drawerBackdrop = $("drawer-backdrop");
+  if (drawerBackdrop) {
+    drawerBackdrop.addEventListener("click", () => closeMobileSidebar());
+  }
 
   $("btn-clear-ui").addEventListener("click", async () => {
     if (!currentRoomId) return;
@@ -1062,11 +1234,19 @@
       });
     clearInterval(directTimer);
     clearInterval(roomTimer);
+    clearInterval(statusTicker);
     directTimer = setInterval(() => {
+      if (document.hidden) return;
       refreshDirect();
       loadRooms().catch(() => {});
     }, 25000);
-    roomTimer = setInterval(refreshRoom, 28000);
+    roomTimer = setInterval(() => {
+      if (document.hidden) return;
+      refreshRoom();
+    }, 28000);
+    statusTicker = setInterval(() => {
+      if (!document.hidden) updateRoomStatusLine();
+    }, 5000);
   }
 
   // ---------- 이벤트 배선 ----------
@@ -1120,8 +1300,9 @@
     const form = $(formId);
     if (!el || !form) return;
     el.addEventListener("input", () => autoResizeTextarea(el));
+    const isTouchDevice = () => window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
     el.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !isTouchDevice()) {
         e.preventDefault();
         form.requestSubmit();
       }
@@ -1142,6 +1323,11 @@
     const dl = e.target.closest("[data-download-md]");
     if (dl) {
       downloadMarkdownReport(dl.dataset.downloadMd);
+      return;
+    }
+    const dlAll = e.target.closest("[data-download-meeting]");
+    if (dlAll) {
+      downloadMeetingMarkdown(dlAll.dataset.downloadMeeting);
       return;
     }
     const cp = e.target.closest("[data-copy-md]");
@@ -1172,21 +1358,46 @@
     }
   };
 
+  const cancelBtn = $("btn-cancel-meeting");
+  if (cancelBtn) {
+    cancelBtn.addEventListener("click", async () => {
+      if (!currentRoomId) return;
+      const ok = window.confirm("진행 중인 회의(대기 중인 응답)를 중단할까요?");
+      if (!ok) return;
+      setRoomError("");
+      try {
+        const pending = lastRoomItems.find((it) => it.status === "pending");
+        const payload = { room_id: currentRoomId };
+        if (pending) {
+          if (pending.meeting_id) payload.meeting_id = pending.meeting_id;
+          else if (pending.id) payload.item_id = pending.id;
+        }
+        await api("/api/agent-chat/cancel", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        lastRoomSignature = "";
+        await loadRooms();
+        await refreshRoom();
+      } catch (err) {
+        setRoomError(`회의 중단 실패: ${err.message || err}`);
+      }
+    });
+  }
+
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && getToken()) {
+      loadRooms().catch(() => {});
+      refreshRoom();
+      refreshDirect();
+    }
+  });
+
   window.addEventListener("load", () => {
     if (getToken()) {
       startApp();
       return;
     }
-    if (window.google && window.google.accounts && GOOGLE_CLIENT_ID) {
-      window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
-        callback: window.handleGoogleCredential,
-      });
-      window.google.accounts.id.renderButton($("g_id_signin"), {
-        theme: "outline",
-        size: "large",
-        width: 260,
-      });
-    }
+    initGoogleSignIn();
   });
 })();

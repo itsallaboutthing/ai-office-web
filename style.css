@@ -1220,3 +1220,323 @@ html, body {
     padding: 6px 10px 10px;
   }
 }
+
+
+/* ---------- v3.4 안정화 UI 보강 ---------- */
+.mini-btn.danger {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #dc2626;
+}
+
+.mini-btn.danger:hover {
+  background: #fee2e2;
+  border-color: #f87171;
+}
+
+.attach-hint {
+  font-size: 11px;
+  color: var(--tg-muted);
+  margin-left: auto;
+}
+
+.md-content h5 {
+  margin: 10px 0 4px;
+  font-size: 13.5px;
+  color: #334155;
+}
+
+.md-content a {
+  color: var(--tg-blue);
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.relay-pill.cancelled {
+  background: rgba(185, 28, 28, 0.72);
+}
+
+@media (max-width: 480px) {
+  .top-bar {
+    height: auto;
+    min-height: 52px;
+    padding: 6px 8px;
+    flex-wrap: wrap;
+  }
+  .brand-title {
+    font-size: 13.5px;
+  }
+  .tabs {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+  }
+  .tab-btn {
+    flex: 1;
+    text-align: center;
+  }
+  .attach-hint {
+    margin-left: 0;
+    width: 100%;
+    font-size: 10.5px;
+  }
+}
+
+
+/* ---------- v3.4.1 스마트폰 네이티브 텔레그램급 UX/UI ---------- */
+html, body {
+  overscroll-behavior-y: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.app-shell {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.mobile-menu-btn {
+  display: none;
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tg-text);
+  font-size: 20px;
+  line-height: 1;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mobile-menu-btn:active {
+  background: #eef2f6;
+}
+
+.drawer-backdrop {
+  display: none;
+}
+
+@media (max-width: 780px) {
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+
+  /* 텔레그램 모바일 스타일 좌측 슬라이드 오버 드로어 */
+  .drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+    z-index: 40;
+    backdrop-filter: blur(2px);
+    transition: opacity 0.2s ease;
+  }
+
+  .room-layout {
+    flex-direction: row;
+  }
+
+  .room-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(84vw, 320px);
+    max-width: 320px;
+    z-index: 50;
+    transform: translateX(-105%);
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 6px 0 28px rgba(15, 23, 42, 0.22);
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    border-right: none;
+    border-bottom: none;
+  }
+
+  .room-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .room-sidebar .room-list {
+    display: flex !important;
+    max-height: none;
+    flex: 1;
+    padding: 8px;
+  }
+
+  .room-sidebar-toggle {
+    display: inline-flex;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .room-item .room-open {
+    padding: 11px 10px;
+  }
+
+  .room-act {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+
+  /* iOS Safari 입력창 자동 확대 방지(16px 이상) */
+  .composer-pill textarea,
+  .sidebar-search,
+  .room-target-wrap select {
+    font-size: 16px !important;
+  }
+
+  /* 엄지 터치 타겟 & 하단 홈바 안전 영역 */
+  .composer-dock {
+    padding: 6px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .composer-pill {
+    padding: 5px 6px 5px 8px;
+  }
+
+  .attach-btn,
+  .send-btn {
+    width: 42px;
+    height: 42px;
+  }
+
+  .chat-header {
+    padding: 0 10px;
+    height: 54px;
+  }
+
+  .room-head-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+
+  .room-title {
+    font-size: 14.5px;
+  }
+
+  .status-text {
+    font-size: 11.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 46vw;
+    display: inline-block;
+  }
+
+  .mini-btn {
+    padding: 6px 9px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+
+  /* 360px에서도 한 줄로 매끄럽게 가로 스크롤되는 모드·턴 칩 바 */
+  .meeting-controls {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+    gap: 6px;
+  }
+
+  .meeting-controls::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mode-toggle,
+  .turns-pills,
+  .room-target-wrap {
+    flex-shrink: 0;
+  }
+
+  .mode-btn,
+  .pill {
+    padding: 6px 11px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+
+  .report-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .report-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .report-btn {
+    flex: 1;
+    min-height: 36px;
+    text-align: center;
+    font-size: 12.5px;
+  }
+
+  .feed-list {
+    padding: 12px 10px 18px;
+    overscroll-behavior: contain;
+  }
+
+  .msg-row {
+    max-width: 96%;
+  }
+
+  .msg-row.report-row {
+    max-width: 100%;
+  }
+
+  .avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
+  }
+
+  .bubble {
+    font-size: 14.5px;
+    padding: 9px 12px 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .top-bar {
+    height: auto;
+    min-height: 48px;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+
+  .brand-dot {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+
+  .text-btn {
+    padding: 5px 8px;
+    font-size: 12px;
+  }
+
+  .target-label {
+    display: none;
+  }
+
+  .room-tools {
+    gap: 4px;
+  }
+
+  .mini-btn {
+    padding: 5px 7px;
+    font-size: 11px;
+  }
+}
