@@ -1608,3 +1608,153 @@ html, body {
     height: 38px;
   }
 }
+
+
+/* ---------- 씽크룸(ThinkRoom) 브랜드 테마: Deep Slate (#0f172a) + Crisp Blue (#2563eb) ---------- */
+:root {
+  --tg-blue: #2563eb;
+  --tg-blue-hover: #1d4ed8;
+  --tg-blue-soft: #eff6ff;
+  --tg-slate: #0f172a;
+  --tg-slate-2: #1e293b;
+  --tg-out-bg: #dbeafe;
+  --tg-out-meta: #2563eb;
+  --tg-pill-bg: rgba(15, 23, 42, 0.42);
+}
+
+.login-screen {
+  background: radial-gradient(circle at 20% 20%, #e0ecff 0%, #f1f5f9 55%, #e2e8f0 100%);
+}
+
+.login-card {
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.12);
+}
+
+.login-logo {
+  width: 68px;
+  height: 68px;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #0f172a 0%, #1e293b 100%);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(37, 99, 235, 0.25);
+  padding: 12px;
+}
+
+.login-logo .brand-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.login-badge {
+  color: #2563eb;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+}
+
+.login-card h1 {
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+.top-bar {
+  background: #0f172a;
+  border-bottom: 1px solid #1e293b;
+  color: #f8fafc;
+}
+
+.brand-dot {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+  border: 1px solid rgba(96, 165, 250, 0.35);
+  padding: 4px;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+}
+
+.brand-dot .brand-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.brand-title {
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.brand-sub {
+  color: #94a3b8;
+}
+
+.tabs {
+  background: #1e293b;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.tab-btn {
+  color: #cbd5e1;
+}
+
+.tab-btn.active {
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.35);
+}
+
+.top-bar .icon-btn,
+.top-bar .text-btn {
+  color: #cbd5e1;
+}
+
+.top-bar .icon-btn:hover,
+.top-bar .text-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.tg-wallpaper {
+  background-color: #eef2f6;
+  background-image:
+    radial-gradient(circle at 18% 18%, rgba(37, 99, 235, 0.06) 0%, transparent 45%),
+    radial-gradient(circle at 82% 80%, rgba(15, 23, 42, 0.05) 0%, transparent 48%),
+    radial-gradient(rgba(15, 23, 42, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
+}
+
+.composer-dock {
+  background: #e6ecf2;
+  border-top: 1px solid #d5dee8;
+}
+
+.sender-name.user-label {
+  color: #1d4ed8;
+}
+
+.room-item.active {
+  background: #2563eb;
+}
+
+.new-room-btn,
+.send-btn,
+.pill.active,
+.mode-btn.active,
+.report-btn.primary {
+  background: #2563eb;
+  border-color: #2563eb;
+}
+
+.new-room-btn:hover,
+.send-btn:hover,
+.report-btn.primary:hover {
+  background: #1d4ed8;
+}
+
+@media (max-width: 420px) {
+  .brand-dot {
+    width: 30px;
+    height: 30px;
+    padding: 3px;
+  }
+}

@@ -559,7 +559,7 @@
     const now = new Date();
     const pad = (n) => String(n).padStart(2, "0");
     const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
-    const safeRoom = String(entry.roomName || "AI비서실").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
+    const safeRoom = String(entry.roomName || "씽크룸").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
     const filename = `${safeRoom}_최종보고서_${stamp}.md`;
     const blob = new Blob([entry.markdown], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -595,7 +595,7 @@
     const first = turns[0];
     const topic = stripTurnPrefix(first.topic || first.message || "");
     const lines = [
-      `# ${roomName || "AI 비서실"} · 3자 자동 회의 전체 기록`,
+      `# ${roomName || "씽크룸"} · 3자 자동 회의 전체 기록`,
       "",
       `- **일시**: ${first.created_at || ""}`,
       `- **총 턴 수**: ${first.max_turns || turns.length}턴`,
@@ -628,7 +628,7 @@
     const now = new Date();
     const pad = (n) => String(n).padStart(2, "0");
     const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
-    const safeRoom = String(entry.roomName || "AI비서실").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
+    const safeRoom = String(entry.roomName || "씽크룸").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 30);
     const filename = `${safeRoom}_회의전체_${stamp}.md`;
     const blob = new Blob([entry.markdown], { type: "text/markdown;charset=utf-8" });
     const url = URL.createObjectURL(blob);

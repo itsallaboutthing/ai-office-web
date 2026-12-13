@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#ffffff" />
-  <title>AI 비서실 · 3자 자동 회의</title>
+  <meta name="theme-color" content="#0f172a" />
+  <title>씽크룸 · 3자 AI 자동 회의</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%230f172a'/%3E%3Cpath d='M18 9.2L9.8 24.4M18 9.2L26.2 24.4M9.8 24.4L26.2 24.4' stroke='%2360a5fa' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='18' cy='9.2' r='3.5' fill='%2360a5fa'/%3E%3Ccircle cx='9.8' cy='24.4' r='3.5' fill='%23a78bfa'/%3E%3Ccircle cx='26.2' cy='24.4' r='3.5' fill='%2334d399'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
@@ -12,9 +13,20 @@
   <!-- 로그인 게이트 (Telegram 스타일 클린 카드) -->
   <main id="login-screen" class="login-screen">
     <section class="login-card">
-      <div class="login-logo" aria-hidden="true">✈</div>
-      <div class="login-badge">AI OFFICE · 3-WAY RELAY</div>
-      <h1>AI 비서실</h1>
+      <div class="login-logo" aria-hidden="true"><svg class="brand-svg" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <path d="M18 9.2L9.8 24.4M18 9.2L26.2 24.4M9.8 24.4L26.2 24.4" stroke="url(#tr-line)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="18" cy="9.2" r="3.4" fill="#60A5FA"/>
+  <circle cx="9.8" cy="24.4" r="3.4" fill="#A78BFA"/>
+  <circle cx="26.2" cy="24.4" r="3.4" fill="#34D399"/>
+  <defs>
+    <linearGradient id="tr-line" x1="8" y1="8" x2="28" y2="26" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#93C5FD"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+</svg></div>
+      <div class="login-badge">THINKROOM · 3-WAY AI</div>
+      <h1>씽크룸</h1>
       <p class="login-desc">메타 뮤즈 · 피클AI · 제미나이가 함께 토론하고 최종 Markdown 보고서를 작성합니다.</p>
       <div id="g_id_signin" class="google-btn-wrap"></div>
       <p id="login-error" class="login-error hidden"></p>
@@ -25,9 +37,20 @@
   <div id="app-screen" class="app-shell hidden">
     <header class="top-bar">
       <div class="top-left">
-        <span class="brand-dot" aria-hidden="true">✈</span>
+        <span class="brand-dot" aria-hidden="true"><svg class="brand-svg" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <path d="M18 9.2L9.8 24.4M18 9.2L26.2 24.4M9.8 24.4L26.2 24.4" stroke="url(#tr-line)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="18" cy="9.2" r="3.4" fill="#60A5FA"/>
+  <circle cx="9.8" cy="24.4" r="3.4" fill="#A78BFA"/>
+  <circle cx="26.2" cy="24.4" r="3.4" fill="#34D399"/>
+  <defs>
+    <linearGradient id="tr-line" x1="8" y1="8" x2="28" y2="26" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#93C5FD"/>
+      <stop offset="1" stop-color="#3B82F6"/>
+    </linearGradient>
+  </defs>
+</svg></span>
         <div class="brand-meta">
-          <strong class="brand-title">AI 비서실</strong>
+          <strong class="brand-title">씽크룸</strong>
           <div id="user-email" class="brand-sub"></div>
         </div>
       </div>
