@@ -672,7 +672,7 @@
       const turnText = pending.meeting_id ? ` (${pending.turn_index}/${pending.max_turns}턴)` : "";
       statusEl.textContent = `${ag.name} 차례${turnText} · ${elapsed}`;
     } else {
-      statusEl.textContent = "메타 뮤즈 · 피클AI · 제미나이 · 모두 응답 완료";
+      statusEl.textContent = "3자 대기 중 · 모두 응답 완료";
     }
   }
 
@@ -1007,7 +1007,7 @@
 
     if (!items.length) {
       const name = currentRoom() ? currentRoom().name : "이 방";
-      box.innerHTML = `<div class="relay-pill">${escapeText(name)}에 아직 대화가 없습니다. 새 주제를 입력해 회의를 시작해 보세요.</div>`;
+      box.innerHTML = `<div class="relay-pill">아직 대화가 없습니다. 새 주제를 입력해 보세요.</div>`;
       return;
     }
 
@@ -1212,9 +1212,7 @@
     const isMeeting = roomMode === "meeting";
     $("turns-pills").classList.toggle("hidden", !isMeeting);
     $("room-target-wrap").classList.toggle("hidden", isMeeting);
-    $("room-input").placeholder = isMeeting
-      ? `${roomTurns}턴 자동 회의 주제를 입력하세요 (뮤즈 → 피클 → 제미나이)...`
-      : "선택한 AI에게 1회 질문을 입력하세요...";
+    $("room-input").placeholder = "";
     $("room-send-btn").textContent = "➤";
     $("room-send-btn").title = isMeeting ? "자동 회의 시작" : "보내기";
   }
