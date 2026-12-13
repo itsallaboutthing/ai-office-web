@@ -740,7 +740,7 @@
             <div class="bubble user">
               <div class="bubble-head"><span class="sender-name user-label">나 → ${escapeText(ag.name)}</span></div>
               <div class="bubble-body">${renderMessageBody(it.message)}</div>
-              <div class="bubble-foot"><span>${escapeText(sentTime)}</span><span>✓✓</span></div>
+              <div class="bubble-foot"><span>${escapeText(sentTime)}</span>${it.status === "done" ? '<span class="read-check" title="읽음">✓✓</span>' : '<span class="sent-check" title="전송됨">✓</span>'}</div>
             </div>
           </div>`;
         let replyHtml =
@@ -768,7 +768,7 @@
                 </div>
                 ${reportBar}
                 <div class="bubble-body md-content">${renderAgentBody(it.reply)}</div>
-                <div class="bubble-foot"><span>${escapeText(replyTime)}</span></div>
+                <div class="bubble-foot"><span>${escapeText(replyTime)}</span><span class="read-check" title="읽음">✓✓</span></div>
               </div>
             </div>`;
         }
@@ -1051,7 +1051,7 @@
             <div class="bubble user">
               <div class="bubble-head"><span class="sender-name user-label">나 → ${escapeText(ag.name)}</span></div>
               <div class="bubble-body">${renderMessageBody(it.message)}</div>
-              <div class="bubble-foot"><span>${escapeText(sentTime)}</span><span>✓✓</span></div>
+              <div class="bubble-foot"><span>${escapeText(sentTime)}</span>${it.status === "done" ? '<span class="read-check" title="읽음">✓✓</span>' : '<span class="sent-check" title="전송됨">✓</span>'}</div>
             </div>
           </div>`);
       } else if (it.turn_index === 1) {
@@ -1060,7 +1060,7 @@
             <div class="bubble user">
               <div class="bubble-head"><span class="sender-name user-label">나</span>${badge}</div>
               <div class="bubble-body">${renderMessageBody(stripTurnPrefix(it.message))}</div>
-              <div class="bubble-foot"><span>${escapeText(sentTime)}</span><span>✓✓</span></div>
+              <div class="bubble-foot"><span>${escapeText(sentTime)}</span>${it.status === "done" ? '<span class="read-check" title="읽음">✓✓</span>' : '<span class="sent-check" title="전송됨">✓</span>'}</div>
             </div>
           </div>`);
       } else {
@@ -1099,7 +1099,7 @@
               </div>
               ${reportBar}
               <div class="bubble-body md-content">${renderAgentBody(it.reply)}</div>
-              <div class="bubble-foot"><span>${escapeText(replyTime)}</span></div>
+              <div class="bubble-foot"><span>${escapeText(replyTime)}</span><span class="read-check" title="읽음">✓✓</span></div>
             </div>
           </div>`);
       }
